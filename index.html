@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>かぞくタイピングたいせん</title>
+<style>
+/* ===== 見た目 ===== */
+:root{
+  --bg:#fdf8ef; --fg:#2c2a26; --sub:#7a736a; --line:#e3d9c8;
+  --card:#fffdf8; --accent:#f2a115; --ok:#2fa84f; --ng:#d94f3d;
+  --papa:#2f6fed; --mama:#e0457b; --neene:#2fa84f; --sakura:#f2a115;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font-family:"Hiragino Maru Gothic ProN","ヒラギノ丸ゴ ProN W4","Yu Gothic UI","Yu Gothic","游ゴシック体",Meiryo,"MS PGothic",sans-serif;
+  font-size:18px; line-height:1.6;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  overflow:hidden; user-select:none;
+}
+#app{width:min(1100px,96vw); max-height:100vh; overflow:auto; padding:16px}
+.screen{display:none}
+.screen.on{display:block}
+h1{font-size:34px; margin:0 0 4px; letter-spacing:.04em}
+h2{font-size:26px; margin:0 0 12px}
+.muted{color:var(--sub); font-size:15px}
+.card{background:var(--card); border:3px solid var(--line); border-radius:20px; padding:20px; margin-bottom:16px}
+.btn{
+  font:inherit; font-size:22px; font-weight:700; padding:14px 30px; border-radius:16px;
+  border:none; background:var(--fg); color:#fff; cursor:pointer;
+}
+.btn:disabled{background:#c9c2b6; cursor:not-allowed}
+.btn.big{font-size:30px; padding:22px 50px; border-radius:22px; background:var(--accent); color:#20180a}
+.btn.ghost{background:transparent; color:var(--sub); border:2px solid var(--line); font-size:16px; padding:8px 16px}
+.row{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+.center{text-align:center}
+
+/* モードえらび */
+.modes{display:flex; gap:12px}
+.mode{flex:1; border:4px solid var(--line); border-radius:18px; padding:12px 16px; cursor:pointer; background:#fff}
+.mode.sel{border-color:var(--accent); background:#fff6df}
+.mode .mtitle{font-size:22px; font-weight:800}
+
+/* 参加者カード */
+.players{display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px}
+.pcard{
+  position:relative;
+  border:4px solid var(--line); border-radius:18px; padding:14px 14px 12px; text-align:center;
+  cursor:pointer; background:#fff; transition:transform .12s, border-color .12s, opacity .12s;
+}
+.gear{position:absolute; top:4px; right:6px; border:none; background:transparent; font-size:20px; line-height:1; padding:4px; cursor:pointer}
+.addcard{
+  border:4px dashed var(--line); border-radius:18px; min-height:150px; background:transparent;
+  display:flex; align-items:center; justify-content:center; cursor:pointer;
+  font-size:20px; font-weight:800; color:var(--sub);
+}
+
+/* ひとりぶんの せってい */
+.edit{display:grid; grid-template-columns:repeat(2,1fr); gap:12px 20px; margin-top:14px; border-top:3px solid var(--line); padding-top:14px}
+.edit label{display:flex; flex-direction:column; gap:4px; font-size:15px; color:var(--sub); min-width:0}
+.edit .full{grid-column:1/-1}
+.edit input[type=text],.edit input[type=number],.edit select{
+  font:inherit; font-size:20px; padding:8px 10px; border-radius:10px; border:2px solid var(--line); background:#fff; color:var(--fg);
+  width:100%; min-width:0; max-width:100%;
+}
+.edit .rowline{display:flex; gap:18px; align-items:center; flex-wrap:wrap}
+.swatches{display:flex; gap:8px; flex-wrap:wrap}
+.sw{width:30px; height:30px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 2px var(--line); cursor:pointer}
+.sw.sel{box-shadow:0 0 0 3px var(--fg)}
+
+/* アイテム */
+.items{display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:10px}
+.item{font:inherit; color:var(--fg); border:3px solid var(--line); border-radius:14px; background:#fff; padding:8px 14px; cursor:pointer; min-width:160px}
+.item.sel{border-color:var(--accent); background:#fff6df}
+.item .ico{font-size:28px}
+.item .iname{font-size:16px; font-weight:800}
+.item .icnt{font-size:13px; color:var(--sub)}
+#toast{
+  position:fixed; left:50%; top:14px; transform:translateX(-50%);
+  background:var(--fg); color:#fff; padding:10px 22px; border-radius:999px;
+  font-size:20px; font-weight:800; opacity:0; pointer-events:none; transition:opacity .25s;
+}
+#toast.on{opacity:1}
+#itemBanner{font-size:17px; font-weight:800; color:#b8760a}
+.pcard.off{opacity:.38; filter:grayscale(1)}
+.pcard .pname{font-size:26px; font-weight:800}
+.pcard .pmeta{font-size:14px; color:var(--sub)}
+.pcard .pnorma{font-size:34px; font-weight:900; line-height:1.1}
+.ord{display:flex; align-items:center; justify-content:center; gap:8px; margin-top:8px}
+.ordbtn{font:inherit; font-size:16px; line-height:1; padding:4px 10px; border-radius:8px; border:2px solid var(--line); background:#fff; color:var(--fg); cursor:pointer}
+.ordbtn:disabled{opacity:.3; cursor:default}
+.ordnum{font-size:13px; color:var(--sub); min-width:52px}
+.chip{display:inline-block; font:inherit; font-size:14px; padding:4px 14px; border-radius:999px; background:#efe8da; color:var(--sub); border:none}
+button.chip{cursor:pointer}
+button.chip[aria-pressed="true"]{background:var(--fg); color:#fff}
+
+/* お題 */
+#topicKana{font-size:56px; font-weight:800; letter-spacing:.04em; word-break:break-all; line-height:1.35}
+#topicKana .u{opacity:.35}
+#topicKana .u.done{opacity:.28; color:var(--ok)}
+#topicKana .u.cur{opacity:1; background:#ffe9b8; border-radius:8px; padding:0 2px}
+#topicKana .u.todo{opacity:1}
+#topicRomaji{font-size:30px; font-family:"Consolas","Courier New",monospace; letter-spacing:.06em; margin-top:10px; word-break:break-all}
+#topicRomaji .t{color:var(--ok); opacity:.45}
+#topicLetter{font-size:190px; font-weight:900; line-height:1; letter-spacing:0}
+
+/* キーボード図 */
+.kb{margin-top:14px; display:flex; flex-direction:column; gap:8px; align-items:center}
+.kbrow{display:flex; gap:8px}
+.key{
+  width:56px; height:56px; border-radius:12px; border:3px solid var(--line); background:#fff;
+  display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:700; color:#b9b1a4;
+}
+.key.hit{background:var(--accent); color:#20180a; border-color:#c98209; transform:translateY(2px)}
+
+/* ゲージ */
+.gauge{position:relative; height:44px; background:#efe8da; border-radius:12px; overflow:hidden}
+.gauge .fill{position:absolute; left:0; top:0; bottom:0; width:0; background:#9fb3c8; transition:width .12s linear}
+.gauge.over .fill{background:var(--ok)}
+.gauge .mark{position:absolute; top:-6px; bottom:-6px; width:0; border-left:5px dashed var(--fg)}
+.gaugewrap{margin-top:10px}
+.gaugelabel{display:flex; justify-content:space-between; font-size:16px; margin-bottom:4px}
+
+/* 結果 */
+.resrow{display:grid; grid-template-columns:110px 1fr 150px; gap:12px; align-items:center; margin-bottom:14px}
+.resname{font-size:24px; font-weight:800}
+.resnum{text-align:right; font-size:16px}
+.resnum b{font-size:30px}
+.winner{background:#fff6df; border-radius:14px; padding:8px; margin:-8px -8px 6px}
+.big-num{font-size:64px; font-weight:900; line-height:1}
+.countnum{font-size:220px; font-weight:900; line-height:1}
+#hud{display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:10px}
+#hudName{font-size:30px; font-weight:800}
+#hudTime{font-size:56px; font-weight:900; font-variant-numeric:tabular-nums}
+#hudTime.warn{color:var(--ng)}
+/* ウィンドウが細いときは、けっかを たてに ならべる */
+@media (max-width:720px){
+  .resrow{grid-template-columns:1fr; gap:4px}
+  .resnum{text-align:left}
+  #topicKana{font-size:40px}
+  #topicLetter{font-size:120px}
+  .key{width:38px; height:38px; font-size:18px}
+}
+table.testtbl{border-collapse:collapse; font-size:14px; width:100%}
+table.testtbl td{border-bottom:1px solid var(--line); padding:3px 6px}
+.pass{color:var(--ok); font-weight:700}
+.fail{color:var(--ng); font-weight:700}
+input[type=range]{width:200px}
+select{font:inherit; font-size:18px; padding:6px 10px; border-radius:10px; border:2px solid var(--line); background:#fff}
+@media (prefers-reduced-motion: reduce){ *{transition:none !important; animation:none !important} }
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ============ ホーム ============ -->
+<section id="s-home" class="screen on">
+  <h1>かぞく タイピング たいせん</h1>
+  <p class="muted">じぶんの「ノルマ」を どれだけ こえたかで しょうぶ。</p>
+
+  <div class="card">
+    <h2>モード</h2>
+    <div class="modes" id="modeSel"></div>
+  </div>
+
+  <div class="card">
+    <h2>きょう あそぶ人</h2>
+    <div class="players" id="playerCards"></div>
+    <p class="muted" id="pickMsg" style="margin-bottom:0"></p>
+    <div id="editPanel"></div>
+  </div>
+
+  <div class="card row" style="justify-content:space-between">
+    <div class="row">
+      <label>じかん
+        <select id="selTime">
+          <option value="30">30びょう</option>
+          <option value="45">45びょう</option>
+          <option value="60" selected>60びょう</option>
+          <option value="90">90びょう</option>
+        </select>
+      </label>
+      <label style="margin-left:20px">じゅんばん
+        <select id="selOrder">
+          <option value="fixed">カードの ならびじゅん</option>
+          <option value="random">まいかい ランダム</option>
+        </select>
+      </label>
+      <label style="margin-left:20px">ノルマの うごきやすさ
+        <input type="range" id="rngWeight" min="0.1" max="0.5" step="0.05" value="0.25">
+        <b id="weightVal">0.25</b>
+      </label>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="btnTest">ローマ字テスト</button>
+      <button class="btn ghost" id="btnReset">ノルマ ぜんぶ リセット</button>
+    </div>
+  </div>
+
+  <div class="center">
+    <button class="btn big" id="btnStart">スタート（Enter）</button>
+  </div>
+
+  <div class="card" id="testBox" style="display:none; margin-top:16px"></div>
+</section>
+
+<!-- ============ 手番待ち ============ -->
+<section id="s-wait" class="screen center">
+  <p class="muted" id="waitTitle">つぎの人に キーボードを わたしてね</p>
+  <div class="card">
+    <div id="waitName" style="font-size:64px; font-weight:900"></div>
+    <div class="muted" id="waitMode" style="font-size:20px"></div>
+    <p style="margin:24px 0 6px; font-size:20px">きょうの ノルマ</p>
+    <div class="big-num" id="waitNorma"></div>
+    <p class="muted" id="waitSub"></p>
+    <div id="waitItems"></div>
+  </div>
+  <button class="btn big" id="btnGo">じゅんび OK！（Enter）</button>
+  <p class="muted">※ Enter か このボタン だけで はじまります</p>
+</section>
+
+<!-- ============ カウントダウン ============ -->
+<section id="s-count" class="screen center">
+  <div id="countName" style="font-size:34px; font-weight:800"></div>
+  <div class="countnum" id="countNum">3</div>
+</section>
+
+<!-- ============ プレイ ============ -->
+<section id="s-play" class="screen">
+  <div id="hud">
+    <div><div id="hudName"></div><div class="muted" id="hudScore"></div><div id="itemBanner"></div></div>
+    <div id="hudTime">60</div>
+  </div>
+  <div class="card center" id="topicCard">
+    <div id="topicLetter" style="display:none"></div>
+    <div id="topicKana"></div>
+    <div id="topicRomaji"></div>
+    <div class="kb" id="kbFig" style="display:none"></div>
+  </div>
+  <div class="gaugewrap">
+    <div class="gaugelabel"><span id="gaugeMsg"></span><span id="gaugeRight"></span></div>
+    <div class="gauge" id="gauge"><div class="fill" id="gaugeFill"></div><div class="mark" id="gaugeMark"></div></div>
+  </div>
+</section>
+
+<!-- ============ 手番の結果 ============ -->
+<section id="s-turn" class="screen center">
+  <h2 id="turnName"></h2>
+  <div class="card">
+    <div class="muted">とくてん</div>
+    <div class="big-num" id="turnScore"></div>
+    <p id="turnDetail" class="muted"></p>
+    <p id="turnGained" style="font-size:20px; font-weight:800"></p>
+    <div class="gaugewrap">
+      <div class="gaugelabel"><span id="turnMsg"></span><span id="turnRight"></span></div>
+      <div class="gauge" id="turnGauge"><div class="fill" id="turnFill"></div><div class="mark" id="turnMark"></div></div>
+    </div>
+  </div>
+  <p class="muted">つぎへ（Enter）</p>
+</section>
+
+<!-- ============ ラウンド結果 ============ -->
+<section id="s-round" class="screen">
+  <h1 class="center" id="roundTitle"></h1>
+  <div class="card" id="roundBars"></div>
+  <div class="center row" style="justify-content:center">
+    <button class="btn big" id="btnAgain">もういっかい（Enter）</button>
+    <button class="btn ghost" id="btnHome">さいしょの がめんへ</button>
+  </div>
+</section>
+
+<div id="toast"></div>
+</div>
+<script>
+"use strict";
+/* =====================================================================
+   1) お題バンク  ← ここを書きかえれば家族で追加・削除できます
+   ・「ー」（長音符）は使わない
+   ・漢字・カタカナは使わない（IME変換の判定が必要になるため）
+   ===================================================================== */
+const BANK = {
+  letter: "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
+
+  word: [
+    // どうぶつ・むし・さかな
+    "いぬ","ねこ","うさぎ","きりん","ぞう","ぱんだ","りす","かえる","とんぼ","さかな",
+    "くじら","かぶとむし","こあら","らくだ","きつね","たぬき","さる","うま","うし","ぶた",
+    "ひつじ","やぎ","にわとり","あひる","はと","すずめ","つばめ","ふくろう","わし","たか",
+    "かめ","へび","とかげ","かたつむり","だんごむし","はち","ちょうちょ","せみ","ばった","かまきり",
+    "くわがた","てんとうむし","くも","みみず","いるか","さめ","たこ","いか","えび","かに",
+    "くらげ","ぺんぎん","あざらし","らっこ","しまうま","かば","さい","ごりら","ねずみ","もぐら",
+    "こうもり","はりねずみ","ひよこ","こねこ","こいぬ","めだか","きんぎょ","おたまじゃくし",
+    // たべもの
+    "すいか","りんご","ばなな","たまご","ぷりん","おにぎり","からあげ","やさい","みかん","いちご",
+    "とうふ","あめ","ぶどう","もも","なし","かき","くり","さつまいも","じゃがいも","にんじん",
+    "だいこん","きゅうり","とまと","なす","きゃべつ","たまねぎ","ねぎ","ほうれんそう","かぼちゃ","とうもろこし",
+    "えだまめ","ごはん","ぱん","うどん","そば","みそしる","ぎゅうにゅう","おちゃ","むぎちゃ","さらだ",
+    "かれえ","ぎょうざ","すし","さしみ","てんぷら","やきそば","おこのみやき","たこやき","ころっけ","おべんとう",
+    "たまごやき","やきいも","だんご","もち","せんべい","あんぱん","わかめ","こんぶ","しらす","はちみつ",
+    // がっこう
+    "えんぴつ","ふでばこ","きょうしつ","たいいく","きゅうしょく","としょかん","せんせい","ともだち","にっき","しゅくだい",
+    "うんどうかい","ほけんしつ","こくご","さんすう","りか","しゃかい","おんがく","ずこう","こくばん","つくえ",
+    "いす","ろうか","かいだん","げんかん","くつばこ","たいいくかん","こうてい","すなば","てつぼう","ぶらんこ",
+    "すべりだい","なわとび","そうじ","にっちょく","ほうかご","なつやすみ","ふゆやすみ","はるやすみ","うわばき","きょうかしょ",
+    "けしごむ","ものさし","じょうぎ","はさみ","のり","いろえんぴつ","くれよん","がようし","えんそく","はっぴょう",
+    "おんどく","けいさん","かんじ","さくぶん","がっこう",
+    // きせつ・しぜん
+    "はなび","ゆきだるま","さくら","たいふう","もみじ","ゆかた","つゆ","にじ","ゆき","あらし",
+    "かぜ","かみなり","そら","たいよう","つき","ほし","やま","かわ","うみ","もり",
+    "はやし","はたけ","たんぼ","みずうみ","たき","いわ","すな","しお","なみ","あさひ",
+    "ゆうひ","ほしぞら","みかづき","まんげつ","ひかり","かげ","こおり","しも","つらら","きり",
+    "ゆうやけ","あさがお","ひまわり","たんぽぽ","すみれ","こすもす","きく","うめ","つばき","さくらんぼ",
+    "どんぐり","まつぼっくり","おちば","わかば","たけ","まつ","すぎ","しばふ","はっぱ","つぼみ",
+    // くらし・まち・のりもの
+    "おふろ","せんたく","そうじき","れいぞうこ","てれび","でんわ","とけい","かがみ","まくら","ふとん",
+    "まど","とびら","だいどころ","にわ","やね","かさ","くつ","ぼうし","かばん","さいふ",
+    "めがね","はぶらし","たおる","せっけん","ぱじゃま","くつした","てぶくろ","ずぼん","えき","びょういん",
+    "ゆうびんきょく","こうばん","こうえん","ほんや","ぱんや","やおや","えいがかん","すいぞくかん","どうぶつえん","はくぶつかん",
+    "こうじょう","みなと","くうこう","しんかんせん","じてんしゃ","でんしゃ","ばす","ひこうき","ふね","きっぷ",
+    // あそび・きもち・ことば
+    "おにごっこ","かくれんぼ","けんだま","こま","おりがみ","ぬりえ","とらんぷ","しょうぎ","かるた","すごろく",
+    "つみき","ねんど","しゃぼんだま","たこあげ","ふうせん","しゃしん","てがみ","ゆめ","えがお","なみだ",
+    "げんき","やさしい","たのしい","うれしい","ありがとう","おはよう","こんにちは","さようなら","いただきます","おやすみ",
+    "がんばる","あいさつ","やくそく","なかよし","おてつだい","おこづかい","たからもの","ひみつ","おまつり","つづき",
+  ],
+
+  long: [
+    // がっこう
+    "あさのかいでせんせいのはなしをしずかにきいた",
+    "きょうのたいいくはとびばこをじゅんばんにとんだ",
+    "きゅうしょくのおかわりをじゃんけんできめました",
+    "としょかんであたらしいほんをにさつかりてきた",
+    "そうじのじかんにろうかをぴかぴかにみがきました",
+    "さんすうのもんだいがむずかしくてあたまをかかえた",
+    "こくばんのもじをていねいにうつしていきました",
+    "ほうかごにともだちとこうていでおにごっこをした",
+    "うんどうかいのれんしゅうでだんすをおぼえている",
+    "あしたのしゅくだいはかんじとけいさんのぷりんとだ",
+    "えんぴつをけずってふでばこにきちんとしまった",
+    "きゅうしょくとうばんでおおきなかごをはこびました",
+    "てつぼうのさかあがりがやっとひとりでできました",
+    "ずこうのじかんにねんどでおおきなふねをつくった",
+    "おんがくしつでたてぶえのれんしゅうをしました",
+    "きょうしつのまどからそらをみあげてぼんやりした",
+    "ともだちとこくごのおんどくをこうたいでよみました",
+    "きゅうしょくのぱんをはんぶんこしてたべました",
+    "たいいくかんでみんなでたいそうをしてあせをかいた",
+    "しゅうかいでこうちょうせんせいのはなしをきいた",
+    "えんそくのしおりをよんでもちものをそろえました",
+    "うんどうかいでしろぐみがゆうしょうしてよろこんだ",
+    "がっきゅうかいでかかりをはなしあってきめました",
+    "じゅぎょうでともだちのはっぴょうをききました",
+    "もんだいのぷりんとをふたつおりにしてくばりました",
+    // かぞく
+    "にちようびにかぞくみんなでこうえんにいきました",
+    "おかあさんとだいどころでぎょうざをつつみました",
+    "おとうさんのじてんしゃのうしろにのせてもらった",
+    "いもうとがはじめてひらがなをかけるようになった",
+    "おじいちゃんのはたけでさつまいもをほりました",
+    "おばあちゃんのいえでねこといっしょにひるねした",
+    "かぞくでよるにはなびをしてとてもたのしかった",
+    "あにとじゅんばんをきめずにけんかになりました",
+    "いえのおてつだいでおさらをぜんぶあらいました",
+    "きのうのばんごはんはかぞくみんなでなべをかこんだ",
+    // きせつ・てんき
+    "はるになってこうえんのさくらがまんかいになった",
+    "なつのうみでおおきななみにのってあそびました",
+    "あきのやまでもみじがきれいにあかくそまっている",
+    "ふゆのあさはまどがしろくこおりついていました",
+    "あめがやんだあとのそらにおおきなにじがかかった",
+    "たいふうがちかづいてかぜがとてもつよくなった",
+    "ゆきがふったのでにわでゆきだるまをつくりました",
+    "あついひはつめたいむぎちゃをいっきにのみました",
+    "あさがおのはながむらさきいろにさきはじめました",
+    "ゆうがたのそらがまっかにそまってとてもきれいだ",
+    "おしょうがつにおぞうにをたべておいわいしました",
+    "せつぶんにまめをまいておにをおいはらいました",
+    "ひなまつりにひなにんぎょうをかざりつけました",
+    "こどものひにこいのぼりをたかくあげてもらった",
+    "たなばたにねがいごとをたんざくにかきました",
+    "おつきみにだんごをそなえてつきをながめました",
+    "くりすますのよるにぷれぜんとをたのしみにまった",
+    "おおみそかにそばをたべてとしをこしました",
+    "なつまつりでかきごおりをたべながらあるきました",
+    // いきもの
+    "かだんのはっぱのうらにてんとうむしがいました",
+    "いけのなかでめだかがすいすいおよいでいます",
+    "きのみきにかぶとむしがとまってじっとしている",
+    "のらねこがひなたぼっこをしてねむそうにしている",
+    "いぬのさんぽでこうえんをいっしゅうしてきました",
+    "すいぞくかんでいるかのじゃんぷをみておどろいた",
+    "どうぶつえんできりんのながいくびをみあげました",
+    "うさぎのみみはながくてとてもやわらかかった",
+    "かめがゆっくりとくさのうえをあるいていきました",
+    "つばめがのきしたにすをつくってひなをそだてている",
+    "こうえんのいけにかもがおやこでおよいでいました",
+    "はちがはなのみつをあつめてとんでいきました",
+    // たべもの
+    "きょうのおひるごはんはたまごのおにぎりでした",
+    "やきたてのぱんのにおいがいえじゅうにひろがった",
+    "かれえのなかのじゃがいもがほくほくでおいしい",
+    "ひえたすいかをかぞくみんなでわけてたべました",
+    "おやつにもちをやいてしょうゆをつけてたべました",
+    "みそしるのなかにとうふとわかめをいれました",
+    "あついたこやきをふうふうしながらほおばりました",
+    "もぎたてのいちごがあまくてとてもおいしかった",
+    "おべんとうにたまごやきをつめてもらいました",
+    "ゆうごはんのからあげをおかわりしてしまいました",
+    // あそび・おでかけ
+    "でんしゃにのってうみまでおよぎにいってきました",
+    "やまのちょうじょうまでゆっくりとのぼりました",
+    "きゃんぷでてんとをはっておやこでとまりました",
+    "じてんしゃでさかみちをいきおいよくくだりました",
+    "こうえんのぶらんこをおもいきりこいであそんだ",
+    "なわとびのにじゅうとびがやっとできました",
+    "おりがみでつるとかぶとをおってかざりました",
+    "ともだちとかくれんぼをしてゆうがたまであそんだ",
+    "しゃぼんだまがかぜにのってたかくとんでいった",
+    "すいえいのれんしゅうでいきつぎをおぼえました",
+    "えきのかいさつをとおってほうむにむかいました",
+    "ばすのざせきにすわってまどのそとをながめました",
+    "しんかんせんのきっぷをかいにいってきました",
+    "こうさてんのしんごうがあおにかわるのをまった",
+    "ゆうびんきょくではがきをさんまいかいました",
+    "すうぱあでたまごとぎゅうにゅうをかいました",
+    "びょういんでねつをはかってくすりをもらいました",
+    "としょかんのかえりにこうえんによりみちをした",
+    "えいがかんでせきをさがしてやっとすわれました",
+    "ほんやでまんがのしんかんをさがしてみました",
+    // しぜん・かんさつ
+    "よぞらにおおきなまんげつがうかんでいました",
+    "ゆうやけがやまのむこうにしずんでいきました",
+    "かわのみずがとてもつめたくてきもちよかった",
+    "もりのなかでとりのなきごえがきこえてきます",
+    "うちゅうにはたくさんのほしがひかっています",
+    "じしゃくがくぎをぴたっとひきつけておどろいた",
+    "こおりがとけてみずにもどるようすをかんさつした",
+    "たねをまいてまいにちみずをやりつづけました",
+    "うみでかいがらをひろってみみにあててみました",
+    "かみなりがなってそらがぴかっとひかりました",
+    // まいにち
+    "あしたのあさはろくじにおきてさんぽにいきます",
+    "なつやすみのしゅくだいがまだたくさんのこっている",
+    "つづきはまたあしたのよるにゆっくりはなそうね",
+    "しゃしんをとってともだちにおくってあげました",
+    "あたらしいくつをはいてすこしはやくあるけました",
+    "かぜをひいたのできょうははやめにねることにする",
+    "おきゃくさんがくるのでへやをきれいにかたづけた",
+    "ゆめのなかでそらをじゆうにとんでいました",
+    "わすれものをしないようにかばんをかくにんした",
+    "おてつだいをしたらおこづかいをもらえました",
+    "あさおきてかおをあらってはをみがきました",
+    "せんたくものをほしてからそうじきをかけました",
+    "おふろでかぞえながらかたまでゆっくりつかった",
+    "にっきにきょうのできごとをみっつかいておいた",
+    "かばんのなかをせいりしてすこしかるくしました",
+    "かさをわすれてあめにぬれながらかえりました",
+    "くつのひもをむすびなおしてまたはしりだしました",
+    "おばあちゃんにてがみをかいてぽすとにいれました",
+    "ねるまえにでんきをけしてへやをくらくしました",
+    // きもち
+    "むずかしいけれどさいごまであきらめずにやった",
+    "まけてくやしかったのでもういちどちょうせんする",
+    "ともだちにありがとうとつたえられてよかった",
+    "うまくいかなくてもすこしずつじょうずになります",
+    "はじめてのことはどきどきするけれどたのしいです",
+    "まいにちすこしずつれんしゅうをつづけています",
+    "おおきなこえであいさつができるようになりました",
+    "じぶんできめたことはさいごまでやりとげたいです",
+    "みんなでちからをあわせるとはやくおわりました",
+    "しっぱいしてもつぎにいかせばだいじょうぶです",
+    // すうじ・きごうが まざるもの
+    "かいものの ごうけいは 1200 えんになりました",
+    "よるの 7 じから えいがをみるやくそくをした",
+    "れんらくは a@b.com までおねがいします",
+    "ぱすわあどは abc123 でろぐいんできます",
+    "まちあわせは 10:30 にえきのまえできまり",
+    "きょうのきおんは 32 どまであがりました",
+    "でんわばんごうは 090-1234-5678 です",
+    "このほんは 128 ぺえじもあってよみごたえがある",
+    "しあいのけっかは 3-2 でかつことができました",
+    "ぱそこんの id は user01 とかきました",
+    "めえるの けんめいは hello とかいてください",
+    "かいぎは 9:00 からはじまるとききました",
+    "ねだんは 980 えんとひょうじされていました",
+    "とうろくは a.jp のぺえじからできます",
+    "きろくは 12.5 びょうでじこさいこうでした",
+  ],
+};
+
+/* =====================================================================
+   2) 参加者
+   ===================================================================== */
+/* ここは「はじめて開いたとき」の中身。
+   なまえは ホーム画面の ⚙ から すぐ かえられます。
+   （かえた なまえは この ブラウザの なかだけに ほぞんされ、ファイルには のこりません） */
+const DEFAULT_ROSTER = [
+  { id:"p1", name:"パパ",       mode:"long",   hint:false, penalty:2, norma60:150, color:"#2f6fed", auto:true },
+  { id:"p2", name:"ママ",       mode:"long",   hint:false, penalty:2, norma60:150, color:"#e0457b", auto:true },
+  { id:"p3", name:"おねえちゃん", mode:"word",   hint:true,  penalty:1, norma60:60,  color:"#2fa84f", auto:true },
+  { id:"p4", name:"いもうと",     mode:"letter", hint:true,  penalty:0, norma60:20,  color:"#f2a115", auto:true },
+];
+const PALETTE = ["#2f6fed","#e0457b","#2fa84f","#f2a115","#8a4fd8","#12a5b0","#d94f3d","#6b7a8f"];
+const MODE_LABEL = { letter:"アルファベット 1もじ", word:"ひらがなの ことば", long:"ひらがなの ぶんしょう" };
+
+/* アイテム（アイテムモードでだけ もらえる／つかえる。ぜんぶ「じぶんが とくをする」もの） */
+const ITEMS = {
+  time:   { icon:"⏰", name:"じかん +10びょう", desc:"この手番だけ 10びょう ながく うてる" },
+  shield: { icon:"🛡", name:"ミス むこう",      desc:"この手番は ミスの げんてんが 0 になる" },
+  bonus:  { icon:"⭐", name:"ボーナス +15てん", desc:"はじめから 15てん もらえる" },
+  feather:{ icon:"🪶", name:"ノルマ -15%",      desc:"この手番だけ ノルマが 15% さがる" },
+};
+const ITEM_KEYS = Object.keys(ITEMS);
+
+/* =====================================================================
+   3) ローマ字判定エンジン（NFA）
+   打鍵ごとに「ありえる打ち方」を全部同時に保持するので、
+   n の早すぎる確定や、しゃ=sya/sha の取りちがえが起きない。
+   ===================================================================== */
+const BASE = {
+  'あ':['a'],'い':['i','yi'],'う':['u','wu'],'え':['e'],'お':['o'],
+  'か':['ka','ca'],'き':['ki'],'く':['ku','cu','qu'],'け':['ke'],'こ':['ko','co'],
+  'が':['ga'],'ぎ':['gi'],'ぐ':['gu'],'げ':['ge'],'ご':['go'],
+  'さ':['sa'],'し':['si','shi'],'す':['su'],'せ':['se'],'そ':['so'],
+  'ざ':['za'],'じ':['zi','ji'],'ず':['zu'],'ぜ':['ze'],'ぞ':['zo'],
+  'た':['ta'],'ち':['ti','chi'],'つ':['tu','tsu'],'て':['te'],'と':['to'],
+  'だ':['da'],'ぢ':['di'],'づ':['du'],'で':['de'],'ど':['do'],
+  'な':['na'],'に':['ni'],'ぬ':['nu'],'ね':['ne'],'の':['no'],
+  'は':['ha'],'ひ':['hi'],'ふ':['hu','fu'],'へ':['he'],'ほ':['ho'],
+  'ば':['ba'],'び':['bi'],'ぶ':['bu'],'べ':['be'],'ぼ':['bo'],
+  'ぱ':['pa'],'ぴ':['pi'],'ぷ':['pu'],'ぺ':['pe'],'ぽ':['po'],
+  'ま':['ma'],'み':['mi'],'む':['mu'],'め':['me'],'も':['mo'],
+  'や':['ya'],'ゆ':['yu'],'よ':['yo'],
+  'ら':['ra'],'り':['ri'],'る':['ru'],'れ':['re'],'ろ':['ro'],
+  'わ':['wa'],'を':['wo'],'ゔ':['vu'],
+  'ぁ':['xa','la'],'ぃ':['xi','li'],'ぅ':['xu','lu'],'ぇ':['xe','le'],'ぉ':['xo','lo'],
+  'ゃ':['xya','lya'],'ゅ':['xyu','lyu'],'ょ':['xyo','lyo'],'ゎ':['xwa','lwa'],
+  '、':[','],'。':['.'],'・':['/'],
+};
+const DIGRAPH = {
+  'きゃ':['kya'],'きゅ':['kyu'],'きょ':['kyo'],
+  'ぎゃ':['gya'],'ぎゅ':['gyu'],'ぎょ':['gyo'],
+  'しゃ':['sya','sha'],'しゅ':['syu','shu'],'しょ':['syo','sho'],'しぇ':['sye','she'],
+  'じゃ':['zya','ja','jya'],'じゅ':['zyu','ju','jyu'],'じょ':['zyo','jo','jyo'],'じぇ':['zye','je','jye'],
+  'ちゃ':['tya','cha','cya'],'ちゅ':['tyu','chu','cyu'],'ちょ':['tyo','cho','cyo'],'ちぇ':['tye','che','cye'],
+  'ぢゃ':['dya'],'ぢゅ':['dyu'],'ぢょ':['dyo'],
+  'にゃ':['nya'],'にゅ':['nyu'],'にょ':['nyo'],
+  'ひゃ':['hya'],'ひゅ':['hyu'],'ひょ':['hyo'],
+  'びゃ':['bya'],'びゅ':['byu'],'びょ':['byo'],
+  'ぴゃ':['pya'],'ぴゅ':['pyu'],'ぴょ':['pyo'],
+  'みゃ':['mya'],'みゅ':['myu'],'みょ':['myo'],
+  'りゃ':['rya'],'りゅ':['ryu'],'りょ':['ryo'],
+  'ふぁ':['fa','fwa'],'ふぃ':['fi','fwi'],'ふぇ':['fe','fwe'],'ふぉ':['fo','fwo'],
+  'てぃ':['thi'],'でぃ':['dhi'],'とぅ':['twu'],'どぅ':['dwu'],
+  'うぁ':['wha'],'うぃ':['wi','whi'],'うぇ':['we','whe'],'うぉ':['who'],
+};
+const VOWELS = 'aiueo';
+const uniq = a => Array.from(new Set(a));
+
+function parseOne(s, i){
+  const two = s.substr(i,2);
+  if (DIGRAPH[two]) return { kana:two, cands:DIGRAPH[two].slice() };
+  const one = s[i];
+  if (one === 'ん') return { kana:'ん', cands:null, isN:true };
+  if (BASE[one]) return { kana:one, cands:BASE[one].slice() };
+  return { kana:one, cands:[one.toLowerCase()], literal:true };  // 英数字・記号・空白
+}
+
+function splitMora(text){
+  const units = [];
+  let i = 0;
+  while (i < text.length){
+    if (text[i] === 'っ'){
+      const nx = (i+1 < text.length) ? parseOne(text, i+1) : null;
+      if (nx && !nx.isN && !nx.literal){
+        const cands = [];
+        for (const c of nx.cands){
+          const f = c[0];
+          if (!VOWELS.includes(f) && f !== 'n') cands.push(f + c);   // かっこ = kko
+          if (c.startsWith('ch')) cands.push('t' + c);               // いっち = itchi
+        }
+        for (const x of ['xtu','ltu','xtsu','ltsu'])
+          for (const c of nx.cands) cands.push(x + c);               // がっこう = gaxtukou
+        units.push({ kana:'っ'+nx.kana, cands:uniq(cands) });
+        i += 1 + nx.kana.length;
+        continue;
+      }
+      units.push({ kana:'っ', cands:['xtu','ltu','xtsu','ltsu'] });
+      i += 1; continue;
+    }
+    const u = parseOne(text, i);
+    units.push(u);
+    i += u.kana.length;
+  }
+  // 「ん」は後ろの単位に依存するので、うしろから決める
+  for (let k = units.length-1; k >= 0; k--){
+    if (!units[k].isN) continue;
+    const nx = units[k+1];
+    const cands = ['nn', "n'"];              // この2つは常に正解
+    const blocked = nx && nx.cands.some(c => VOWELS.includes(c[0]) || c[0] === 'n');
+    if (!blocked) cands.push('n');           // 母音・n の直前でなければ単独 n も正解
+    units[k].cands = cands;
+  }
+  return units;
+}
+
+function createTyper(text){
+  const units = splitMora(text);
+  let states = new Set();
+  let typed = '';
+
+  function add(set,u,c,o){
+    if (u >= units.length){ set.add('END'); return; }
+    const cand = units[u].cands[c];
+    if (o >= cand.length){
+      if (u+1 >= units.length){ set.add('END'); return; }
+      const n = units[u+1].cands.length;
+      for (let c2=0;c2<n;c2++) add(set,u+1,c2,0);
+      return;
+    }
+    set.add(u+':'+c+':'+o);
+  }
+  (function init(){
+    if (units.length === 0){ states.add('END'); return; }
+    for (let c=0;c<units[0].cands.length;c++) add(states,0,c,0);
+  })();
+
+  function live(){
+    const out = [];
+    for (const st of states){
+      if (st === 'END') continue;
+      const p = st.split(':');
+      out.push({u:+p[0], c:+p[1], o:+p[2]});
+    }
+    return out;
+  }
+  return {
+    units, text,
+    get typed(){ return typed; },
+    get isComplete(){ return states.has('END'); },
+    graceChars(){ return uniq(live().map(s => units[s.u].cands[s.c][s.o])); },
+    press(key){
+      const k = key.toLowerCase();
+      const next = new Set();
+      for (const s of live()){
+        const cand = units[s.u].cands[s.c];
+        if (cand[s.o] === k) add(next, s.u, s.c, s.o+1);
+      }
+      if (next.size === 0) return { ok:false, complete:false };
+      states = next; typed += k;
+      return { ok:true, complete:states.has('END') };
+    },
+    progress(){
+      const l = live();
+      if (l.length === 0) return { unitIndex:units.length, inUnit:0, remain:'' };
+      let best = l[0];
+      for (const s of l){
+        if (s.u > best.u || (s.u === best.u && (s.o > best.o || (s.o === best.o && s.c < best.c)))) best = s;
+      }
+      let remain = units[best.u].cands[best.c].slice(best.o);
+      for (let u = best.u+1; u < units.length; u++) remain += units[u].cands[0];
+      return { unitIndex:best.u, inUnit:best.o, remain };
+    },
+  };
+}
+
+/* =====================================================================
+   4) ローマ字テスト（仕様書のテストケース）
+   ===================================================================== */
+const TEST_CASES = [
+  ['しゃしん',        ['syasin','shashin','syashin','shasin']],
+  ['がっこう',        ['gakkou','gaxtukou','galtukou']],
+  ['しんかんせん',    ['sinkansen','shinkansenn','sinnkannsenn']],
+  ['ほんや',          ['honnya',"hon'ya",'honya']],
+  ['きょうしつ',      ['kyousitu','kyoushitsu']],
+  ['じてんしゃ',      ['zitensya','jitensha','jitennsya']],
+  ['ふうせん',        ['huusen','fuusenn']],
+  ['つづき',          ['tuduki','tsuduki']],
+  ['email: a@b.com',  ['email: a@b.com','EMAIL: A@B.COM']],
+  ['きんに',          ['kinnni',"kin'ni"]],
+  ['にっき',          ['nikki','nixtuki']],
+  ['きっぷ',          ['kippu','kixtupu']],
+];
+const NEG_CASES = [['しゃしん','syasim'],['がっこう','gakou'],['つづき','tuzuki']];
+
+function runTests(){
+  const rows = []; let pass=0, fail=0;
+  for (const [topic, inputs] of TEST_CASES){
+    for (const inp of inputs){
+      const t = createTyper(topic);
+      let miss = 0;
+      for (const ch of inp) if (!t.press(ch).ok) miss++;
+      const ok = miss===0 && t.isComplete;
+      ok ? pass++ : fail++;
+      rows.push([topic, inp, ok, ok ? 'OK' : `ミス${miss} / 完了${t.isComplete}`]);
+    }
+  }
+  for (const [topic, inp] of NEG_CASES){
+    const t = createTyper(topic);
+    let miss = 0;
+    for (const ch of inp) if (!t.press(ch).ok) miss++;
+    const ok = miss>0 || !t.isComplete;   // まちがいは、ちゃんとミスになること
+    ok ? pass++ : fail++;
+    rows.push([topic, inp+'（まちがい）', ok, ok ? 'OK（ミス判定された）' : 'あまい']);
+  }
+
+  // おだいバンクの けんさ：ぜんぶ さいごまで うてるか／つかえない文字がないか／だぶりがないか
+  Object.keys(BANK).forEach(mode => {
+    const seen = new Set();
+    const ng = [];
+    BANK[mode].forEach(topic => {
+      if (seen.has(topic)) ng.push(topic + '（だぶり）');
+      seen.add(topic);
+      if (/[ーァ-ヺ一-鿿]/.test(topic)) ng.push(topic + '（つかえない文字）');
+      const t = createTyper(mode === 'letter' ? topic.toLowerCase() : topic);
+      let guard = 0, bad = false;
+      while (!t.isComplete && guard++ < 500){
+        const r = t.progress().remain;
+        if (!r || !t.press(r[0]).ok){ bad = true; break; }
+      }
+      if (bad || !t.isComplete) ng.push(topic + '（うてない）');
+    });
+    const ok = ng.length === 0;
+    ok ? pass++ : fail++;
+    rows.push(['おだいバンク：' + MODE_LABEL[mode], BANK[mode].length + ' こ', ok,
+               ok ? 'ぜんぶ うてる／だぶりなし' : ng.slice(0,5).join(' / ')]);
+  });
+
+  return { rows, pass, fail };
+}
+
+/* =====================================================================
+   5) ほぞん（localStorage が使えなくても落ちない）
+   ===================================================================== */
+const SKEY = 'familyTypingBattle.v2';
+let mem = null;                                   // メモリ上のフォールバック
+function newId(){ return 'p' + Date.now().toString(36) + Math.floor(Math.random()*999).toString(36); }
+function fixPlayer(p, i){
+  p = p || {};
+  return {
+    id:      p.id || newId(),
+    name:    String(p.name || 'なまえ').slice(0, 8) || 'なまえ',
+    mode:    MODE_LABEL[p.mode] ? p.mode : 'word',
+    hint:    p.hint !== false,
+    penalty: Math.max(0, Math.min(9, Math.round(Number(p.penalty)) || 0)),
+    norma60: Math.max(5, Math.min(999, Math.round(Number(p.norma60)) || 60)),
+    color:   /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : PALETTE[i % PALETTE.length],
+    auto:    p.auto !== false,
+  };
+}
+function defaultSave(){
+  return {
+    roster: DEFAULT_ROSTER.map((p,i) => fixPlayer(p,i)),
+    items:{}, wins:{}, timeLimit:60, weight:0.25, playMode:'normal', orderMode:'fixed',
+  };
+}
+function loadSave(){
+  if (mem) return mem;
+  const data = defaultSave();
+  try{
+    const raw = window.localStorage.getItem(SKEY);
+    if (raw){
+      const j = JSON.parse(raw);
+      if (j && typeof j === 'object'){
+        if (Array.isArray(j.roster) && j.roster.length >= 1) data.roster = j.roster.map((p,i) => fixPlayer(p,i));
+        if (j.items) data.items = j.items;
+        if (j.wins)  data.wins  = j.wins;
+        if (j.timeLimit) data.timeLimit = j.timeLimit;
+        if (j.weight)    data.weight    = j.weight;
+        if (j.playMode)  data.playMode  = j.playMode;
+        if (j.orderMode) data.orderMode = j.orderMode;
+      }
+    } else {
+      // 前のバージョンの成績があれば ノルマだけ 引きつぐ
+      const old = window.localStorage.getItem('familyTypingBattle.v1');
+      if (old){
+        const j = JSON.parse(old);
+        data.roster.forEach(p => { if (j.norma && j.norma[p.id]) p.norma60 = j.norma[p.id]; });
+        if (j.wins) data.wins = j.wins;
+        if (j.timeLimit) data.timeLimit = j.timeLimit;
+        if (j.weight)    data.weight    = j.weight;
+      }
+    }
+  }catch(e){ /* 読めなくても続行 */ }
+  mem = data;
+  return mem;
+}
+function persist(){
+  try{ window.localStorage.setItem(SKEY, JSON.stringify(mem)); }
+  catch(e){ /* 保存できなくても続行（メモリ上には残る） */ }
+}
+
+/* =====================================================================
+   6) おと（WebAudio でその場生成）
+   ===================================================================== */
+let AC = null;
+function ac(){
+  try{
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  }catch(e){ return null; }
+}
+function tone(freq, start, dur, vol, type){
+  const c = ac(); if (!c) return;
+  try{
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    const t0 = c.currentTime + start;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }catch(e){}
+}
+const SND = {
+  key(){ tone(880, 0, 0.05, 0.06, 'triangle'); },
+  miss(){ tone(160, 0, 0.12, 0.10, 'square'); },
+  word(){ tone(1046, 0, 0.10, 0.10, 'sine'); },
+  count(n){ tone(n>0 ? 660 : 990, 0, 0.16, 0.16, 'sine'); },
+  item(){ [0,0.08,0.16].forEach((t,i)=> tone([1175,1568,2093][i], t, 0.18, 0.13, 'triangle')); },
+  norma(){ [0,0.09,0.18,0.30].forEach((t,i)=> tone([784,988,1175,1568][i], t, 0.22, 0.16, 'sine')); },
+  finish(){ [0,0.12,0.24].forEach((t,i)=> tone([523,659,784][i], t, 0.30, 0.13, 'sine')); },
+};
+
+/* =====================================================================
+   7) ゲーム
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const save = loadSave();
+const G = {
+  screen:'home',
+  active: save.roster.map(p => p.id),   // 参加者（デフォルト全員ON）
+  editing:null,
+  order: [], turnIdx: 0,
+  results: {},                      // id -> {correct, miss, score, norma, over, rate}
+  timer:null, endAt:0, turnSeconds:60,
+  typer:null, grace:[], cur:null, lastTopic:'',
+  correct:0, miss:0, crossed:false,
+  countTimer:null, turnTimer:null,
+  useItem:null, effects:{}, gained:[], bonus:0, penalty:0, normaThisTurn:0,
+};
+const player = id => save.roster.find(p => p.id === id);
+const shownNorma = (id, mul) => Math.max(1, Math.round(player(id).norma60 * save.timeLimit / 60 * (mul || 1)));
+const scoreOf = (correct, miss, penalty, bonus) => Math.max(0, correct + (bonus||0) - miss * penalty);
+const invOf = id => (save.items[id] = save.items[id] || {});
+const itemCount = id => ITEM_KEYS.reduce((n,k) => n + (invOf(id)[k]||0), 0);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('on'), 1800);
+}
+
+function show(name){
+  G.screen = name;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+  $('s-' + name).classList.add('on');
+}
+
+/* ---- ホーム ---- */
+const MODE_INFO = [
+  ['normal', 'つうじょう モード', 'ノルマ勝負だけ。せいせきに あわせて つぎのノルマが かわる。'],
+  ['item',   'アイテム モード',   'ノルマに ちかづくほど アイテムが もらえる（1手番 さいだい5こ）。ノルマは かわらない。'],
+];
+function renderHome(){
+  $('selTime').value = String(save.timeLimit);
+  $('selOrder').value = save.orderMode;
+  $('rngWeight').value = String(save.weight);
+  $('weightVal').textContent = save.weight.toFixed(2);
+
+  $('modeSel').innerHTML = MODE_INFO.map(([k,t,d]) =>
+    `<button class="mode ${save.playMode===k?'sel':''}" data-m="${k}" aria-pressed="${save.playMode===k}">
+       <div class="mtitle">${save.playMode===k?'● ':'○ '}${t}</div>
+       <div class="muted">${d}</div>
+     </button>`).join('');
+  $('modeSel').querySelectorAll('.mode').forEach(el => {
+    el.onclick = () => { save.playMode = el.dataset.m; persist(); renderHome(); };
+  });
+
+  renderCards();
+  renderEdit();
+}
+/* さんかする人を カードの ならびじゅんに ならべたもの＝やる順 */
+function orderedActive(){
+  return save.roster.filter(p => G.active.includes(p.id)).map(p => p.id);
+}
+function movePlayer(id, dir){
+  const i = save.roster.findIndex(p => p.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= save.roster.length) return;
+  const t = save.roster[i]; save.roster[i] = save.roster[j]; save.roster[j] = t;
+  persist(); renderCards();
+}
+function renderCards(){
+  const wrap = $('playerCards');
+  const ord = orderedActive();
+  wrap.innerHTML = '';
+  save.roster.forEach((p, idx) => {
+    const on = G.active.includes(p.id);
+    const d = document.createElement('div');
+    d.className = 'pcard' + (on ? '' : ' off');
+    d.style.borderColor = on ? p.color : 'var(--line)';
+    const n = itemCount(p.id);
+    d.innerHTML =
+      `<button class="gear" title="この人の せってい">⚙</button>` +
+      `<div class="pname" style="color:${p.color}">${esc(p.name)}</div>` +
+      `<div class="pmeta">${MODE_LABEL[p.mode]}</div>` +
+      `<div class="pmeta">${p.hint ? 'ヒントあり' : 'ヒントなし'}／ミス −${p.penalty}</div>` +
+      `<div style="margin-top:8px" class="pmeta">ノルマ${p.auto ? '' : '（こてい）'}</div>` +
+      `<div class="pnorma" style="color:${p.color}">${shownNorma(p.id)}</div>` +
+      `<button class="chip join" aria-pressed="${on}">${on ? '✓ さんか する' : 'おやすみ'}</button>` +
+      `<div class="ord">
+         <button class="ordbtn mv" data-d="-1" title="まえに する" ${idx===0?'disabled':''}>◀</button>
+         <span class="ordnum">${on
+            ? (save.orderMode==='random' ? 'ランダム' : (ord.indexOf(p.id)+1) + 'ばんめ')
+            : '—'}</span>
+         <button class="ordbtn mv" data-d="1" title="あとに する" ${idx===save.roster.length-1?'disabled':''}>▶</button>
+       </div>` +
+      ((save.wins[p.id] || n) ? `<div class="pmeta">${save.wins[p.id] ? '🏆 '+save.wins[p.id]+'かい ' : ''}${n ? '🎁 '+n+'こ' : ''}</div>` : '');
+    d.onclick = () => toggle(p.id);
+    d.querySelector('.join').onclick = e => { e.stopPropagation(); toggle(p.id); };
+    d.querySelectorAll('.mv').forEach(b => b.onclick = e => { e.stopPropagation(); movePlayer(p.id, +b.dataset.d); });
+    d.querySelector('.gear').onclick = e => { e.stopPropagation(); G.editing = (G.editing === p.id ? null : p.id); renderEdit(); };
+    wrap.appendChild(d);
+  });
+  const add = document.createElement('button');
+  add.className = 'addcard';
+  add.textContent = '＋ 人を ふやす';
+  add.onclick = addPlayer;
+  wrap.appendChild(add);
+
+  const ok = G.active.length >= 1;
+  $('btnStart').disabled = !ok;
+  $('pickMsg').textContent = !ok
+    ? 'ひとり いじょう えらんでね'
+    : (G.active.length === 1
+        ? `ひとりで れんしゅう：${player(ord[0]).name}（ノルマは ${save.timeLimit}びょう ぶんの すうじ）／ カードを クリックで さんか・おやすみ、⚙ で こまかい せってい`
+        : `${G.active.length}人で たいせん（ノルマは ${save.timeLimit}びょう ぶんの すうじ）／ カードを クリックで さんか・おやすみ、◀▶ で やる順、⚙ で こまかい せってい`
+          + (save.orderMode === 'random' ? '' : `　／　やる順：${ord.map(id => player(id).name).join(' → ')}`));
+}
+function toggle(id){
+  const i = G.active.indexOf(id);
+  if (i >= 0){
+    if (G.active.length <= 1){ $('pickMsg').textContent = 'ひとり いじょう えらんでね'; return; }
+    G.active.splice(i,1);
+  } else {
+    G.active.push(id);
+  }
+  renderCards();
+}
+function addPlayer(){
+  const p = fixPlayer({ name:'あたらしい人', mode:'word', hint:true, penalty:1, norma60:60 }, save.roster.length);
+  save.roster.push(p);
+  G.active.push(p.id);
+  persist();
+  G.editing = p.id;
+  renderCards(); renderEdit();
+}
+function removePlayer(id){
+  if (save.roster.length <= 1){ toast('ひとりは のこしてください'); return; }
+  save.roster = save.roster.filter(p => p.id !== id);
+  G.active = G.active.filter(x => x !== id);
+  if (G.active.length < 1) G.active = [save.roster[0].id];
+  delete save.items[id]; delete save.wins[id];
+  G.editing = null;
+  persist(); renderCards(); renderEdit();
+}
+
+/* ---- ひとりぶんの チューニング ---- */
+function renderEdit(){
+  const el = $('editPanel');
+  const p = G.editing ? player(G.editing) : null;
+  if (!p){ el.innerHTML = ''; return; }
+  el.innerHTML = `
+    <div class="edit">
+      <label class="full" style="font-size:20px; color:var(--fg); font-weight:800">
+        ${esc(p.name)} の せってい
+      </label>
+      <label>なまえ
+        <input type="text" id="edName" maxlength="8" value="${esc(p.name)}">
+      </label>
+      <label>おだいの しゅるい（レベル）
+        <select id="edMode">
+          ${Object.keys(MODE_LABEL).map(k => `<option value="${k}" ${p.mode===k?'selected':''}>${MODE_LABEL[k]}</option>`).join('')}
+        </select>
+      </label>
+      <label>ノルマ（60びょう あたり）
+        <input type="number" id="edNorma" min="5" max="999" step="1" value="${p.norma60}">
+      </label>
+      <label>ミス 1こ の げんてん
+        <input type="number" id="edPenalty" min="0" max="9" step="1" value="${p.penalty}">
+      </label>
+      <div class="full rowline">
+        <label style="flex-direction:row; align-items:center; gap:8px; font-size:17px; color:var(--fg)">
+          <input type="checkbox" id="edHint" ${p.hint?'checked':''} style="width:22px;height:22px"> ローマ字ヒントを だす
+        </label>
+        <label style="flex-direction:row; align-items:center; gap:8px; font-size:17px; color:var(--fg)">
+          <input type="checkbox" id="edAuto" ${p.auto?'checked':''} style="width:22px;height:22px"> ノルマを 自動で 調整する
+        </label>
+      </div>
+      <div class="full">
+        <div class="muted" style="margin-bottom:6px">いろ</div>
+        <div class="swatches" id="edColors">
+          ${PALETTE.map(c => `<div class="sw ${p.color===c?'sel':''}" data-c="${c}" style="background:${c}"></div>`).join('')}
+        </div>
+      </div>
+      <div class="full row" style="justify-content:space-between">
+        <span class="muted">
+          いまの ノルマ：${save.timeLimit}びょうで <b>${shownNorma(p.id)}てん</b>
+          ${p.auto ? '（けっかに あわせて 自動で うごきます）' : '（自動調整オフ。この数字で こていされます）'}
+        </span>
+        <span class="row">
+          <button class="btn ghost" id="edDel">この人を けす</button>
+          <button class="btn ghost" id="edClose">とじる</button>
+        </span>
+      </div>
+    </div>`;
+
+  const upd = (fn) => { fn(); persist(); renderCards(); };
+  $('edName').oninput    = e => upd(() => { p.name = e.target.value.slice(0,8) || 'なまえ'; });
+  $('edMode').onchange   = e => upd(() => { p.mode = e.target.value; });
+  $('edNorma').onchange  = e => { upd(() => { p.norma60 = Math.max(5, Math.min(999, Math.round(+e.target.value)||5)); }); renderEdit(); };
+  $('edPenalty').onchange= e => upd(() => { p.penalty = Math.max(0, Math.min(9, Math.round(+e.target.value)||0)); });
+  $('edHint').onchange   = e => upd(() => { p.hint = e.target.checked; });
+  $('edAuto').onchange   = e => { upd(() => { p.auto = e.target.checked; }); renderEdit(); };
+  el.querySelectorAll('.sw').forEach(sw => sw.onclick = () => { upd(() => { p.color = sw.dataset.c; }); renderEdit(); });
+  $('edDel').onclick   = () => removePlayer(p.id);
+  $('edClose').onclick = () => { G.editing = null; renderEdit(); };
+}
+
+/* ---- ラウンド開始 ---- */
+function startRound(){
+  if (G.active.length < 1) return;
+  ac();                                  // ユーザー操作のうちに音を起こしておく
+  G.order = orderedActive();             // カードの ならびじゅん ＝ やる順
+  if (save.orderMode === 'random'){
+    for (let i = G.order.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = G.order[i]; G.order[i] = G.order[j]; G.order[j] = t;
+    }
+  }
+  G.turnIdx = 0;
+  G.results = {};
+  showWait();
+}
+
+/* ---- 手番待ち（自動では絶対に進まない） ---- */
+function showWait(){
+  G.useItem = null;
+  renderWait();
+  show('wait');
+}
+function renderWait(){
+  const p = player(G.order[G.turnIdx]);
+  const useFeather = G.useItem === 'feather';
+  const secs = save.timeLimit + (G.useItem === 'time' ? 10 : 0);
+  $('waitName').textContent = p.name + ' の ばん';
+  $('waitName').style.color = p.color;
+  $('waitMode').textContent = 'おだい：' + MODE_LABEL[p.mode] + '　／　' + secs + 'びょう'
+    + (save.playMode === 'item' ? '　／　アイテムモード' : '');
+  $('waitNorma').textContent = shownNorma(p.id, useFeather ? 0.85 : 1);
+  $('waitNorma').style.color = p.color;
+  const solo = G.order.length === 1;
+  $('waitTitle').textContent = solo ? 'じゅんびが できたら はじめよう' : 'つぎの人に キーボードを わたしてね';
+  $('waitSub').innerHTML = (solo
+      ? 'これを こえたら たっせい！'
+      : `これを こえたら かち。（${G.turnIdx+1}人め / ${G.order.length}人）`)
+    + (useFeather ? '　🪶で ノルマが さがっています' : '')
+    + (solo ? '' : `<br>やる順：` + G.order.map((id,i) =>
+        i === G.turnIdx ? `<b style="color:${player(id).color}">${esc(player(id).name)}</b>` : esc(player(id).name)
+      ).join(' → '));
+  renderWaitItems();
+}
+function renderWaitItems(){
+  const box = $('waitItems');
+  if (save.playMode !== 'item'){ box.innerHTML = ''; return; }
+  const id = G.order[G.turnIdx];
+  const inv = invOf(id);
+  const keys = ITEM_KEYS.filter(k => (inv[k]||0) > 0);
+  box.innerHTML =
+    `<div class="muted" style="margin-top:14px">アイテムを 1こ つかえます（すうじキー か クリック／つかわなくても OK）</div>` +
+    (keys.length
+      ? `<div class="items">${keys.map((k,i) => `
+          <button class="item ${G.useItem===k?'sel':''}" data-k="${k}">
+            <div class="ico">${ITEMS[k].icon}</div>
+            <div class="iname">${i+1}. ${ITEMS[k].name}</div>
+            <div class="icnt">もってる ${inv[k]}こ</div>
+          </button>`).join('')}</div>`
+      : `<div class="muted">まだ アイテムを もっていません。ノルマに ちかづくと もらえます</div>`) +
+    (G.useItem ? `<div style="margin-top:8px; font-size:18px; font-weight:800">${ITEMS[G.useItem].icon} ${ITEMS[G.useItem].desc}</div>` : '');
+  box.querySelectorAll('.item').forEach(b => b.onclick = () => pickItem(b.dataset.k));
+}
+function pickItem(k){
+  const inv = invOf(G.order[G.turnIdx]);
+  if (!k || !(inv[k] > 0)) return;
+  G.useItem = (G.useItem === k) ? null : k;
+  SND.key();
+  renderWait();
+}
+
+/* ---- カウントダウン ---- */
+function startCountdown(){
+  const p = player(G.order[G.turnIdx]);
+  $('countName').textContent = p.name;
+  $('countName').style.color = p.color;
+  show('count');
+  let n = 3;
+  $('countNum').textContent = n;
+  SND.count(n);
+  G.countTimer = setInterval(() => {
+    n--;
+    if (n > 0){ $('countNum').textContent = n; SND.count(n); }
+    else if (n === 0){ $('countNum').textContent = 'スタート！'; SND.count(0); }
+    else { clearInterval(G.countTimer); G.countTimer = null; startPlay(); }
+  }, 800);
+}
+
+/* ---- プレイ ---- */
+/* おだいは「ふくろからくじを引く」方式。
+   ぜんぶ出しきるまで おなじ おだいは 二度と出てこない（＝またこれか、が起きにくい） */
+const bags = {};
+function drawTopic(mode){
+  const bank = BANK[mode];
+  if (!bags[mode] || bags[mode].length === 0){
+    const b = bank.slice();
+    for (let i = b.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = b[i]; b[i] = b[j]; b[j] = t;
+    }
+    // ふくろの つなぎめで おなじ おだいが つづかないように
+    if (b.length > 1 && b[b.length-1] === G.lastTopic){
+      const t = b[b.length-1]; b[b.length-1] = b[0]; b[0] = t;
+    }
+    bags[mode] = b;
+  }
+  return bags[mode].pop();
+}
+function nextTopic(){
+  const p = player(G.order[G.turnIdx]);
+  const t = drawTopic(p.mode);
+  G.lastTopic = t;
+  G.cur = t;
+  G.typer = createTyper(p.mode === 'letter' ? t.toLowerCase() : t);
+  renderTopic();
+}
+
+const KB_ROWS = ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'];
+function renderTopic(){
+  const p = player(G.order[G.turnIdx]);
+  if (p.mode === 'letter'){
+    $('topicLetter').style.display = ''; $('topicLetter').textContent = G.cur;
+    $('topicLetter').style.color = p.color;
+    $('topicKana').style.display = 'none';
+    $('topicRomaji').style.display = 'none';
+    const kb = $('kbFig'); kb.style.display = '';
+    kb.innerHTML = KB_ROWS.map(r =>
+      '<div class="kbrow">' + r.split('').map(k =>
+        `<div class="key${k === G.cur ? ' hit' : ''}">${k}</div>`).join('') + '</div>'
+    ).join('');
+    return;
+  }
+  $('topicLetter').style.display = 'none';
+  $('kbFig').style.display = 'none';
+  $('topicKana').style.display = '';
+  const pr = G.typer.progress();
+  $('topicKana').innerHTML = G.typer.units.map((u,i) => {
+    const cls = i < pr.unitIndex ? 'done' : (i === pr.unitIndex ? 'cur' : 'todo');
+    const ch = u.kana === ' ' ? '&nbsp;' : u.kana;
+    return `<span class="u ${cls}">${ch}</span>`;
+  }).join('');
+  const r = $('topicRomaji');
+  if (p.hint){
+    r.style.display = '';
+    r.innerHTML = `<span class="t">${escapeHtml(G.typer.typed)}</span>${escapeHtml(pr.remain)}`;
+  } else {
+    r.style.display = 'none';
+  }
+}
+function escapeHtml(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/ /g,'&nbsp;'); }
+
+function startPlay(){
+  const p = player(G.order[G.turnIdx]);
+  G.correct = 0; G.miss = 0; G.crossed = false; G.grace = []; G.lastTopic = '';
+  G.gained = []; G.effects = {}; G.mile = 0;
+
+  // アイテムを つかう（アイテムモードのときだけ／1手番に 1こ）
+  if (save.playMode === 'item' && G.useItem){
+    const inv = invOf(p.id);
+    if (inv[G.useItem] > 0){
+      inv[G.useItem]--;
+      if (inv[G.useItem] <= 0) delete inv[G.useItem];
+      G.effects[G.useItem] = true;
+      persist();
+    }
+  }
+  G.turnSeconds   = save.timeLimit + (G.effects.time ? 10 : 0);
+  G.normaThisTurn = shownNorma(p.id, G.effects.feather ? 0.85 : 1);
+  G.bonus         = G.effects.bonus ? 15 : 0;
+  G.penalty       = G.effects.shield ? 0 : p.penalty;
+
+  $('hudName').textContent = p.name;
+  $('hudName').style.color = p.color;
+  $('itemBanner').textContent = Object.keys(G.effects).map(k => ITEMS[k].icon + ' ' + ITEMS[k].name).join('　');
+  $('gaugeFill').style.background = p.color;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  nextTopic();
+  updateHud();
+  show('play');
+  G.endAt = Date.now() + G.turnSeconds * 1000;
+  G.timer = setInterval(tick, 100);
+  tick();
+}
+/* アイテムを ひろう（アイテムモード限定）
+   「じぶんの ノルマの 何わり まで いったか」で もらえるので、
+   おだいが 1もじの人も 文しょうの人も もらえる数は おなじ。さいだい5こ。 */
+const MILESTONES = [0.5, 0.8, 1.0, 1.3, 1.7];
+function checkItems(score){
+  if (save.playMode !== 'item') return;
+  while (G.mile < MILESTONES.length && score >= Math.max(1, Math.round(G.normaThisTurn * MILESTONES[G.mile]))){
+    G.mile++;
+    const k = ITEM_KEYS[Math.floor(Math.random() * ITEM_KEYS.length)];
+    G.gained.push(k);
+    SND.item();
+    toast(`${ITEMS[k].icon} ${ITEMS[k].name} を ゲット！`);
+  }
+}
+function tick(){
+  const left = Math.max(0, G.endAt - Date.now());
+  const sec = Math.ceil(left/1000);
+  $('hudTime').textContent = sec;
+  $('hudTime').classList.toggle('warn', sec <= 5);
+  if (left <= 0) endTurn();
+}
+function updateHud(){
+  const sc = scoreOf(G.correct, G.miss, G.penalty, G.bonus);
+  const nm = G.normaThisTurn;
+  $('hudScore').textContent = `とくてん ${sc}　（せいかい ${G.correct} / ミス ${G.miss}${G.penalty ? ' × -'+G.penalty : ''}${G.bonus ? ' / ⭐+'+G.bonus : ''}）`;
+  drawGauge($('gauge'), $('gaugeFill'), $('gaugeMark'), sc, nm);
+  const diff = sc - nm;
+  $('gaugeMsg').textContent = diff >= 0 ? `ノルマごえ ＋${diff}！` : `ノルマまで あと ${-diff}`;
+  $('gaugeRight').textContent = `ノルマ ${nm}`;
+  if (diff > 0 && !G.crossed){
+    G.crossed = true; SND.norma(); $('gauge').classList.add('over');
+  }
+  checkItems(sc);
+}
+function drawGauge(gEl, fillEl, markEl, score, norma, fixedMax){
+  const max = fixedMax || Math.max(norma * 1.6, score * 1.08, 1);
+  fillEl.style.width = Math.min(100, score/max*100) + '%';
+  markEl.style.left = Math.min(100, norma/max*100) + '%';
+  gEl.classList.toggle('over', score > norma);
+}
+
+function onPlayKey(k){
+  const r = G.typer.press(k);
+  if (r.ok){
+    G.grace = [];
+    G.correct++;
+    if (r.complete){
+      G.grace = G.typer.graceChars();     // 末尾「ん」を nn で打つ人のための猶予
+      SND.word();
+      nextTopic();
+    } else {
+      SND.key();
+      renderTopic();
+    }
+  } else if (G.grace.includes(k) && G.typer.typed === ''){
+    // 直前のお題の「ん」の2打目。ミスにしない
+    G.grace = [];
+    G.correct++;
+  } else {
+    G.miss++;
+    SND.miss();
+  }
+  updateHud();
+}
+
+/* ---- 手番の結果 ---- */
+function endTurn(){
+  clearInterval(G.timer); G.timer = null;
+  const p = player(G.order[G.turnIdx]);
+  const sc = scoreOf(G.correct, G.miss, G.penalty, G.bonus);
+  const nm = G.normaThisTurn;
+  G.results[p.id] = { correct:G.correct, miss:G.miss, score:sc, norma:nm, over:sc - nm,
+                      rate: nm > 0 ? sc/nm : 1, seconds:G.turnSeconds,
+                      effects:Object.keys(G.effects), gained:G.gained.slice() };
+  // ひろった アイテムを もちものに 入れる
+  if (G.gained.length){
+    const inv = invOf(p.id);
+    G.gained.forEach(k => inv[k] = (inv[k]||0) + 1);
+    persist();
+  }
+  SND.finish();
+  $('turnName').textContent = p.name + ' の けっか';
+  $('turnName').style.color = p.color;
+  $('turnScore').textContent = sc;
+  $('turnScore').style.color = p.color;
+  $('turnDetail').textContent = `せいかい ${G.correct} こ ／ ミス ${G.miss} こ`
+    + (G.penalty ? `（1こ -${G.penalty}てん）` : '（げんてん なし）')
+    + (G.bonus ? `／ ⭐ボーナス +${G.bonus}` : '');
+  $('turnGained').innerHTML = G.gained.length
+    ? '🎁 ' + G.gained.map(k => ITEMS[k].icon + ITEMS[k].name).join('　') + ' を ゲット！'
+    : '';
+  $('turnFill').style.background = p.color;
+  drawGauge($('turnGauge'), $('turnFill'), $('turnMark'), sc, nm);
+  $('turnMsg').textContent = sc - nm >= 0 ? `ノルマごえ ＋${sc-nm} 🎉` : `ノルマまで あと ${nm-sc}`;
+  $('turnRight').textContent = `ノルマ ${nm}　たっせい ${Math.round(sc/Math.max(1,nm)*100)}%`;
+  show('turn');
+  G.turnTimer = setTimeout(nextTurn, 4000);
+}
+function nextTurn(){
+  clearTimeout(G.turnTimer); G.turnTimer = null;
+  G.turnIdx++;
+  if (G.turnIdx < G.order.length) showWait();
+  else finishRound();
+}
+
+/* ---- ラウンド結果＋ノルマ更新 ---- */
+function finishRound(){
+  const itemRound = save.playMode === 'item';
+  const updates = {};
+  G.order.forEach(id => {
+    const p = player(id), r = G.results[id];
+    const before = p.norma60;
+    // アイテムモードの成績は 実力の目安に ならないので ノルマを うごかさない。
+    // 自動調整オフの人も うごかさない。
+    if (itemRound || !p.auto){ updates[id] = { before, after:before, fixed:true }; return; }
+    const rate60 = r.score * 60 / r.seconds;
+    const after = Math.max(5, Math.round(before * (1 - save.weight) + rate60 * save.weight));
+    updates[id] = { before, after };
+    p.norma60 = after;                             // 参加した人だけ更新
+  });
+  // 勝者：ノルマ超過が最大、同点なら達成率
+  const ranked = G.order.slice().sort((a,b) => {
+    const A = G.results[a], B = G.results[b];
+    if (B.over !== A.over) return B.over - A.over;
+    return B.rate - A.rate;
+  });
+  const top = G.results[ranked[0]];
+  const tied = ranked.filter(id => G.results[id].over === top.over && G.results[id].rate === top.rate);
+  const solo = G.order.length === 1;
+  let champ = null, title;
+  if (solo){
+    // ひとりのときは じぶんの ノルマを こえられたか
+    const r = top;
+    if (r.over >= 0){ champ = ranked[0]; save.wins[champ] = (save.wins[champ]||0) + 1; }
+    title = r.over >= 0
+      ? `🏆 ノルマ たっせい！ ＋${r.over}`
+      : `ノルマまで あと ${-r.over}　つぎは いけるよ`;
+  } else {
+    if (tied.length === 1){ champ = ranked[0]; save.wins[champ] = (save.wins[champ]||0) + 1; }
+    title = champ
+      ? `🏆 ${player(champ).name} の かち！`
+      : `ひきわけ（${tied.map(id=>player(id).name).join(' と ')}）`;
+  }
+  persist();
+  $('roundTitle').textContent = title + (itemRound ? '　🎁アイテムモード' : '');
+
+  const maxAxis = Math.max(...G.order.map(id => Math.max(G.results[id].score, G.results[id].norma))) * 1.15 || 1;
+  $('roundBars').innerHTML = ranked.map((id,i) => {
+    const p = player(id), r = G.results[id], u = updates[id];
+    const w = Math.min(100, r.score/maxAxis*100), m = Math.min(100, r.norma/maxAxis*100);
+    const win = id === champ;
+    return `
+    <div class="${win ? 'winner' : ''}">
+      <div class="resrow">
+        <div class="resname" style="color:${p.color}">${win?'🏆 ':''}${esc(p.name)}</div>
+        <div>
+          <div class="gauge ${r.over>0?'over':''}">
+            <div class="fill" style="width:${w}%; background:${p.color}"></div>
+            <div class="mark" style="left:${m}%"></div>
+          </div>
+          <div class="muted" style="font-size:14px">とくてん ${r.score} ／ ノルマ ${r.norma}（せいかい ${r.correct}・ミス ${r.miss}）</div>
+        </div>
+        <div class="resnum">
+          <b style="color:${r.over>=0?'var(--ok)':'var(--sub)'}">${r.over>=0?'+':''}${r.over}</b>
+          <div class="muted">つぎのノルマ<br>${u.fixed ? `${u.before}（そのまま）` : `${u.before} → <b>${u.after}</b>`}</div>
+          ${r.gained && r.gained.length ? `<div class="muted">🎁 ${r.gained.map(k=>ITEMS[k].icon).join('')}</div>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('') +
+  `<p class="muted" style="margin:6px 0 0">` +
+   (solo ? `てんせんが きょうの ノルマ。` : `よこじくは ぜんいん おなじ めもり。てんせんが それぞれの ノルマ。`) +
+   (itemRound ? `　／　アイテムモードなので ノルマは うごきません。` : '') +
+   (G.order.length < save.roster.length ? `　／　おやすみした人（${save.roster.filter(p=>!G.order.includes(p.id)).map(p=>esc(p.name)).join('・')}）の ノルマは そのままです。` : '') + `</p>`;
+  SND.norma();
+  show('round');
+}
+
+/* ---- テスト表示 ---- */
+function showTests(){
+  const { rows, pass, fail } = runTests();
+  $('testBox').style.display = '';
+  $('testBox').innerHTML =
+    `<h2>ローマ字テスト <span class="${fail?'fail':'pass'}">${pass} / ${pass+fail} 合格</span></h2>` +
+    '<table class="testtbl">' + rows.map(r =>
+      `<tr><td>${r[0]}</td><td><code>${escapeHtml(r[1])}</code></td><td class="${r[2]?'pass':'fail'}">${r[2]?'PASS':'FAIL'}</td><td class="muted">${r[3]}</td></tr>`
+    ).join('') + '</table>';
+}
+
+/* =====================================================================
+   8) 入力（input要素は使わず window の keydown を直接受ける）
+   ===================================================================== */
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;      // ブラウザ操作は邪魔しない
+  if (e.key === 'F5' || e.key === 'F12') return;
+  if (e.repeat && e.key === 'Enter') { e.preventDefault(); return; }
+  const k = e.key;
+  const tag = e.target && e.target.tagName;
+  // せってい欄に文字を打っているときは ゲーム側で横取りしない
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA'){
+    if (k === 'Enter' || k === 'Escape') e.target.blur();
+    return;
+  }
+  // ボタンに フォーカスが ある状態の Enter/スペースは ボタン側に まかせる
+  if (tag === 'BUTTON' && (k === 'Enter' || k === ' ')) return;
+
+  if (k === ' ' || k === "'" || k === '/') e.preventDefault();   // スクロール・検索の抑制
+
+  switch (G.screen){
+    case 'home':
+      if (k === 'Enter'){ e.preventDefault(); if (G.active.length >= 1) startRound(); }
+      break;
+    case 'wait':
+      // Enter だけで開始する（受け渡し中の誤打で始まらないように）
+      if (k === 'Enter'){ e.preventDefault(); startCountdown(); break; }
+      // アイテムモードのときだけ、すうじキーで つかうアイテムを えらべる
+      if (save.playMode === 'item' && /^[1-9]$/.test(k)){
+        e.preventDefault();
+        const inv = invOf(G.order[G.turnIdx]);
+        const keys = ITEM_KEYS.filter(x => (inv[x]||0) > 0);
+        pickItem(keys[+k - 1]);
+      }
+      break;
+    case 'count':
+      e.preventDefault();                                // 何を押しても効かない
+      break;
+    case 'play':
+      if (k === 'Escape'){ clearInterval(G.timer); show('home'); renderHome(); return; }
+      if (k.length === 1){ e.preventDefault(); onPlayKey(k); }
+      break;
+    case 'turn':
+      if (k === 'Enter'){ e.preventDefault(); nextTurn(); }
+      break;
+    case 'round':
+      if (k === 'Enter'){ e.preventDefault(); startRound(); }
+      if (k === 'Escape'){ show('home'); renderHome(); }
+      break;
+  }
+});
+
+/* ---- ボタン ---- */
+$('btnStart').onclick = startRound;
+$('btnGo').onclick    = startCountdown;
+$('btnAgain').onclick = startRound;
+$('btnHome').onclick  = () => { show('home'); renderHome(); };
+$('btnTest').onclick  = showTests;
+$('btnReset').onclick = () => {
+  save.roster.forEach(p => {
+    const d = DEFAULT_ROSTER.find(x => x.id === p.id);
+    p.norma60 = d ? d.norma60 : 60;
+  });
+  save.wins = {}; persist(); renderHome();
+};
+$('selTime').onchange = e => { save.timeLimit = +e.target.value; persist(); renderHome(); };
+$('selOrder').onchange = e => { save.orderMode = e.target.value; persist(); renderCards(); };
+$('rngWeight').oninput = e => {
+  save.weight = +e.target.value;
+  $('weightVal').textContent = save.weight.toFixed(2);
+  persist();
+};
+
+renderHome();
+</script>
+</body>
+</html>
